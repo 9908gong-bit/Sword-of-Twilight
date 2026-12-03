@@ -84,7 +84,7 @@ const API={
   'POST /api/gm/mail':async(b,req,a)=>{if(!a||!a.u.gm)return[403,{err:'GM만 쓸 수 있어요.'}];
     const m={from:NFC(b.from)||'GM',title:NFC(b.title)||'선물',body:String(b.body||'').slice(0,500),gem:Math.max(0,Math.min(1e9,parseInt(b.gem)||0)),weap:b.weap?String(b.weap).slice(0,40):null};
     const to=NFC(b.to);if(!to){const ids=await DB.ids();for(const id of ids)await DB.addMail(id,m);return{n:ids.length}}
-    const u=await DB.byNick(to);if(!u)return[404,{err:'그런 닉네임이 없어요'}];await DB.addMail(u.id,m);return{n:1}}};
+    const u=await DB.byNick(to)||await DB.user(to);if(!u)return[404,{err:'그런 닉네임이 없어요'}];await DB.addMail(u.id,m);return{n:1}}};
 
 const server=http.createServer(async(req,res)=>{
   try{
@@ -93,5 +93,47 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname.startsWith('/api/'))return send(res,404,{err:'없는 주소예요.'});
     const pf=path.join(__dirname,'public','index.html'),f=fs.existsSync(pf)?pf:path.join(__dirname,'index.html');fs.readFile(f,(e,d)=>{if(e){res.writeHead(500);return res.end('index.html 없음')}res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache'});res.end(d)});
   }catch(e){console.error(e);send(res,500,{err:'서버 오류가 났어요.'})}
+});
+
+/* ---------- 실시간 파티 (WebSocket, 외부 패키지 없이 직접 구현) ----------
+ * 방장(host)이 게임을 계산하고, 파티원(guest)은 입력만 보내고 화면은 방장이 보낸 상태로 그림.
+ * 서버는 방(6자리 비밀번호)마다 메시지를 중계만 함. */
+const rooms=new Map();let cid=1;
+function wsSend(c,obj){if(c.dead)return;const p=Buffer.from(typeof obj=='string'?obj:JSON.stringify(obj));let h;
+  if(p.length<126)h=Buffer.from([0x81,p.length]);else if(p.length<65536){h=Buffer.alloc(4);h[0]=0x81;h[1]=126;h.writeUInt16BE(p.length,2)}else{h=Buffer.alloc(10);h[0]=0x81;h[1]=127;h.writeBigUInt64BE(BigInt(p.length),2)}
+  try{c.sock.write(Buffer.concat([h,p]))}catch(e){}}
+function wsClose(c){if(c.dead)return;c.dead=true;try{c.sock.end(Buffer.from([0x88,0]))}catch(e){}leaveRoom(c)}
+function leaveRoom(c){const r=c.room&&rooms.get(c.room);if(!r)return;c.room=null;
+  if(r.host===c){for(const g of r.guests)wsSend(g,{t:'closed'}),g.room=null;rooms.delete(r.code)}
+  else{r.guests=r.guests.filter(g=>g!==c);wsSend(r.host,{t:'left',id:c.id})}}
+function onMsg(c,m){
+  if(m.t=='host'){leaveRoom(c);const code=String(m.code||'');if(!/^\d{6}$/.test(code))return wsSend(c,{t:'err',err:'비밀번호는 숫자 6자리예요.'});
+    if(rooms.has(code))return wsSend(c,{t:'err',err:'이미 있는 방이에요. 다시 만들어 주세요.'});rooms.set(code,{code,host:c,guests:[]});c.room=code;return wsSend(c,{t:'hosted',code})}
+  if(m.t=='join'){leaveRoom(c);const r=rooms.get(String(m.code||''));if(!r)return wsSend(c,{t:'err',err:'방을 찾을 수 없어요.'});
+    if(r.guests.length>=2)return wsSend(c,{t:'err',err:'방이 가득 찼어요.'});if(r.started)return wsSend(c,{t:'err',err:'이미 던전에 출발한 방이에요.'});
+    r.guests.push(c);c.room=r.code;c.info={name:String(m.name||'모험가').slice(0,24),wid:String(m.wid||'old').slice(0,30),ch:String(m.ch||'hero').slice(0,30)};
+    wsSend(c,{t:'joined',code:r.code,id:c.id});return wsSend(r.host,{t:'peer',id:c.id,...c.info})}
+  if(m.t=='leave')return leaveRoom(c);
+  const r=c.room&&rooms.get(c.room);if(!r)return;
+  if(r.host===c){if(m.t=='start')r.started=true;if(m.t=='lobbyback')r.started=false;
+    if(m.t=='kick'){const g=r.guests.find(g=>g.id==m.id);if(g){wsSend(g,{t:'kicked'});r.guests=r.guests.filter(x=>x!==g);g.room=null}return}
+    const raw=JSON.stringify(m);for(const g of r.guests)if(m.to==null||m.to==g.id)wsSend(g,raw);return}
+  m.from=c.id;wsSend(r.host,m)}
+server.on('upgrade',(req,sock)=>{
+  if(!req.url.startsWith('/ws')){sock.destroy();return}
+  const key=req.headers['sec-websocket-key'];if(!key){sock.destroy();return}
+  const acc=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+acc+'\r\n\r\n');
+  sock.setNoDelay(true);const c={id:cid++,sock,buf:Buffer.alloc(0),frag:[]};
+  const ka=setInterval(()=>{try{sock.write(Buffer.from([0x89,0]))}catch(e){}},25000);
+  sock.on('data',d=>{c.buf=Buffer.concat([c.buf,d]);
+    while(c.buf.length>=2){const b0=c.buf[0],b1=c.buf[1],op=b0&15,fin=b0&128;let len=b1&127,off=2;
+      if(len==126){if(c.buf.length<4)return;len=c.buf.readUInt16BE(2);off=4}else if(len==127){if(c.buf.length<10)return;len=Number(c.buf.readBigUInt64BE(2));off=10}
+      if(len>4e6)return wsClose(c);const mk=b1&128;if(c.buf.length<off+(mk?4:0)+len)return;
+      let pay=c.buf.subarray(off+(mk?4:0),off+(mk?4:0)+len);if(mk){const k=c.buf.subarray(off,off+4);pay=Buffer.from(pay);for(let i=0;i<pay.length;i++)pay[i]^=k[i&3]}
+      c.buf=c.buf.subarray(off+(mk?4:0)+len);
+      if(op==8)return wsClose(c);if(op==9){try{sock.write(Buffer.concat([Buffer.from([0x8a,pay.length]),pay]))}catch(e){}continue}if(op==10)continue;
+      if(op==1||op==0){c.frag.push(pay);if(!fin)continue;const txt=Buffer.concat(c.frag).toString('utf8');c.frag=[];let m;try{m=JSON.parse(txt)}catch(e){continue}onMsg(c,m)}}});
+  const bye=()=>{clearInterval(ka);if(!c.dead){c.dead=true;leaveRoom(c)}};sock.on('close',bye);sock.on('error',bye);
 });
 initDB().then(()=>server.listen(PORT,()=>console.log('황혼의 검 서버 실행 중: '+PORT))).catch(e=>{console.error('DB 연결 실패',e);process.exit(1)});
