@@ -119,6 +119,8 @@ function onMsg(c,m){
     if(m.t=='kick'){const g=r.guests.find(g=>g.id==m.id);if(g){wsSend(g,{t:'kicked'});r.guests=r.guests.filter(x=>x!==g);g.room=null}return}
     const raw=JSON.stringify(m);for(const g of r.guests)if(m.to==null||m.to==g.id)wsSend(g,raw);return}
   m.from=c.id;wsSend(r.host,m)}
+/* 상태(snap)는 해석하지 않고 그대로 전달. 느린 파티원에게는 밀린 만큼 건너뜀(쌓이면 렉이 계속 늘어남) */
+function relaySnap(c,txt){const r=c.room&&rooms.get(c.room);if(!r||r.host!==c)return;for(const g of r.guests){if(g.sock.writableLength>24000)continue;wsSend(g,txt)}}
 server.on('upgrade',(req,sock)=>{
   if(!req.url.startsWith('/ws')){sock.destroy();return}
   const key=req.headers['sec-websocket-key'];if(!key){sock.destroy();return}
@@ -133,7 +135,7 @@ server.on('upgrade',(req,sock)=>{
       let pay=c.buf.subarray(off+(mk?4:0),off+(mk?4:0)+len);if(mk){const k=c.buf.subarray(off,off+4);pay=Buffer.from(pay);for(let i=0;i<pay.length;i++)pay[i]^=k[i&3]}
       c.buf=c.buf.subarray(off+(mk?4:0)+len);
       if(op==8)return wsClose(c);if(op==9){try{sock.write(Buffer.concat([Buffer.from([0x8a,pay.length]),pay]))}catch(e){}continue}if(op==10)continue;
-      if(op==1||op==0){c.frag.push(pay);if(!fin)continue;const txt=Buffer.concat(c.frag).toString('utf8');c.frag=[];let m;try{m=JSON.parse(txt)}catch(e){continue}onMsg(c,m)}}});
+      if(op==1||op==0){c.frag.push(pay);if(!fin)continue;const txt=Buffer.concat(c.frag).toString('utf8');c.frag=[];if(txt.startsWith('{"t":"snap"')){relaySnap(c,txt);continue}let m;try{m=JSON.parse(txt)}catch(e){continue}onMsg(c,m)}}});
   const bye=()=>{clearInterval(ka);if(!c.dead){c.dead=true;leaveRoom(c)}};sock.on('close',bye);sock.on('error',bye);
 });
 initDB().then(()=>server.listen(PORT,()=>console.log('황혼의 검 서버 실행 중: '+PORT))).catch(e=>{console.error('DB 연결 실패',e);process.exit(1)});

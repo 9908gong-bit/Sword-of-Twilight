@@ -1383,7 +1383,7 @@ document.body.classList.toggle('nopad',!TOUCH);applyCtl();
 
 /* ---------- 실시간 파티 (서버 WebSocket) ----------
  * 방장이 게임을 계산하고 20번/초 상태를 보냄. 파티원은 입력만 보내고 받은 상태를 그림. */
-let NET=null;const SNAP_DT=.05;
+let NET=null;const SNAP_DT=1/15;
 const isHost=()=>!!(NET&&NET.role=='host'&&S&&S.P&&S.P.some(p=>p.net));
 function nsend(o){if(NET&&NET.ws&&NET.ws.readyState==1)NET.ws.send(JSON.stringify(o))}
 function netConnect(){return new Promise((ok,no)=>{let ws;try{ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){return no(new Error('서버에 연결하지 못했어요.'))}
@@ -1423,7 +1423,7 @@ function netMsg(m){
   if(m.t=='start'){partyp.hidden=true;emop.hidden=true;newGame();S.net='guest';S.plan=m.plan;S.mode='wait';S.P=[];NET.snaps=[];document.body.classList.remove('inlobby');resize();return}
   if(!S||S.net!='guest')return;
   if(m.t=='room'){Object.assign(S,{ri:m.ri,RW:m.RW,top:m.top,PL:m.PL,WL:m.WL,DEC:m.DEC,stone:m.stone,camY:0});S.cam=S.RW<=W?(S.RW-W)/2:0;S.fade=.45;NET.snaps=[];return}
-  if(m.t=='snap'){m.at=performance.now();NET.snaps.push(m);if(NET.snaps.length>3)NET.snaps.shift();if(S.mode=='wait'){S.mode='play';resize()}return}
+  if(m.t=='snap'){m.at=performance.now();NET.snaps=[m];if(S.mode=='wait'){S.mode='play';resize()}return}
   if(m.t=='gem'){GEM+=m.n;S.gems=(S.gems||0)+m.n;saveAll();return}
   if(m.t=='end'){S.kills=m.kills;S.time=m.time;S.ri=m.ri;showOv(m.k);return}
   if(m.t=='lobbyback'){if(S.mode!='lobby'&&S.mode!='over'){toLobby()}return}}
@@ -1433,10 +1433,13 @@ function netRoom(){nsend({t:'room',ri:S.ri,RW:S.RW,top:S.top,PL:S.PL,WL:S.WL,DEC
 const NSKIP=new Set(['tg','hs','o','inp','netIn','netE','_spr','_g','_fx','_fy','_tx','_ty']);
 function nclean(o){if(!o)return o;const r={};for(const k in o){if(NSKIP.has(k))continue;const v=o[k];if(typeof v=='function'||v instanceof Set||v instanceof HTMLCanvasElement)continue;r[k]=k=='rv'?(v?{t:v.t}:null):v}return r}
 const nround=(k,v)=>typeof v=='number'?Math.round(v*10)/10:v;
+const PKEYS=['id','net','bot','v','name','ch','wid','x','y','vx','vy','dir','hp','max','ground','down','downT','upT','atkT','combo','castT','dashT','kbT','inv','anim','shield','chg','skillCD','dashCD','w','h'],
+  EKEYS=['uid','t','x','y','vx','vy','dir','hp','max','st','flash','anim','stun','tels','shock','spawnT','rise','w','h','ground','aim','dmgTaken'];
+const npick=(o,K)=>{const r={};for(const k of K)if(o[k]!==undefined)r[k]=o[k];return r};
 function netTick(dt){NET.acc=(NET.acc||0)+dt;if(NET.acc<SNAP_DT)return;NET.acc=0;
-  const sn={t:'snap',time:S.time,mode:S.mode,P:S.P.map(nclean),E:S.E.map(nclean),B:nclean(S.B),pr:S.pr.map(nclean),pp:S.pp.map(nclean),fires:S.fires||[],drops:S.drops.map(nclean),objs:S.objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim})),
-    traps:S.traps,dummy:S.dummy,nums:S.nums,fx:S.fx.filter(f=>f.c!='ghost').slice(-70),emo:S.emo.map(e=>({i:S.P.indexOf(e.p),s:e.s,t:e.t})),banner:S.banner,bT:S.bT,bS:S.bS,door:S.door,kills:S.kills,gold:S.gold,left:S.left,toast:S.toast,toastT:S.toastT,spend:S.spend,shake:S.shake,fade:S.fade,tt:S.tt};
-  if(NET.ws.readyState==1&&NET.ws.bufferedAmount<200000)NET.ws.send(JSON.stringify(sn,nround))}
+  const sn={t:'snap',time:S.time,mode:S.mode,P:S.P.map(p=>{const r=npick(p,PKEYS);r.rv=p.rv?{t:p.rv.t}:null;return r}),E:S.E.map(e=>npick(e,EKEYS)),B:nclean(S.B),pr:S.pr.map(nclean),pp:S.pp.map(w=>({x:w.x,y:w.y,dir:w.dir,range:w.range,dist:w.dist,v:w.v,sk:w.sk&&w.sk.red?{red:1}:{}})),fires:S.fires||[],drops:S.drops.map(nclean),objs:S.objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim})),
+    traps:S.traps,dummy:S.dummy,nums:S.nums,fx:QUAL=='low'?[]:S.fx.filter(f=>f.c!='ghost').slice(-30).map(f=>({x:f.x,y:f.y,c:f.c,s:f.s,l:f.l})),emo:S.emo.map(e=>({i:S.P.indexOf(e.p),s:e.s,t:e.t})),banner:S.banner,bT:S.bT,bS:S.bS,door:S.door,kills:S.kills,gold:S.gold,left:S.left,toast:S.toast,toastT:S.toastT,spend:S.spend,shake:S.shake,fade:S.fade,tt:S.tt};
+  if(NET.ws.readyState==1&&NET.ws.bufferedAmount<30000)NET.ws.send(JSON.stringify(sn,nround))}
 /* 파티원: 입력 보내기 + 받은 상태를 부드럽게 보간 */
 let NIN={t:0};
 function netGuest(dt){const now=performance.now();
