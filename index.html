@@ -315,7 +315,7 @@ function applyLang(){trTree(document.body);document.documentElement.lang=LANG=='
   if(!I18OB){I18OB=new MutationObserver(ms=>{for(const m of ms){if(m.type=='characterData')trTree(m.target);else if(m.type=='attributes')trEl(m.target);else for(const n of m.addedNodes)trTree(n)}});
     I18OB.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:TATTR})}}
 {
-const VER='v1.3.0';const BOSS_GEM=50,MID_GEM=30;const FREE=()=>!!(ACC&&(ACC.beta||ACC.id=='베타'));const GEMS=()=>FREE()?'∞':String(GEM);
+const VER='v1.3.1';const BOSS_GEM=50,MID_GEM=30;const FREE=()=>!!(ACC&&(ACC.beta||ACC.id=='베타'));const GEMS=()=>FREE()?'∞':String(GEM);
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
 const H=300,GY=250,PX=1.5,TEL=1.5,BT=1.6;
 let W=480,SC=1,DPR=1,S=null,last=0;
@@ -330,8 +330,8 @@ const WEAPONS={
   mace:{name:'견습 성기사의 철퇴',ch:['paladin'],pct:1.5,art:2,skill:{name:'수호의 빛',desc:'3초 동안 성기사를 중심으로 빛의 돔을 펼친다. 돔 안에 있는 아군은 피해를 받지 않는다. 돔이 켜진 동안 성기사는 느려진다.',cd:15,max:1,dome:3,domeR:70}},
   axion:{name:'엑시온',ch:['hero'],pct:1.4,art:1,tag:'번개',price:2000,skill:{name:'붉은 검기',desc:'최대 3회까지 충전된다. 사용하면 충전된 횟수만큼 붉은 검기를 0.5초 간격으로 날린다. 검기는 적을 관통하고, 맞은 적은 살짝 밀려나고 감전이 중첩된다.',cd:3,max:3,range:204,pierce:1,speed:420,shock:1,red:1}}};
 const SHOCK_DESC='감전: 맞을 때마다 1중첩(3초 유지). 중첩 1당 받는 피해 10% 증가.';
-const CHARS=[{id:'hero',name:'방랑자',hp:10,atk:10,crit:.03,critDmg:2,dash:2.5,weapon:'old'},
-  {id:'paladin',name:'성기사',hp:16,atk:8,crit:.02,critDmg:1.8,dash:4,spd:.9,weapon:'mace',vo:3,price:3000,desc:'느리지만 단단한 수호자. 빛의 돔으로 동료를 지킨다.'}];
+const CHARS=[{id:'hero',name:'방랑자',hp:10,atk:30,crit:.03,critDmg:2,dash:2.5,weapon:'old'},
+  {id:'paladin',name:'성기사',hp:16,atk:24,crit:.02,critDmg:1.8,dash:4,spd:.9,weapon:'mace',vo:3,price:3000,desc:'느리지만 단단한 수호자. 빛의 돔으로 동료를 지킨다.'}];
 /* 보유 캐릭터: OWNC={캐릭터id:획득 횟수(중복 포함)}. 방랑자는 항상 보유 */
 let OWNC={},TICK=0;const ownsC=c=>c.id=='hero'||(OWNC[c.id]|0)>0;
 const GACHA_RATE=.15,TICKET_PRICE=500;
@@ -2215,7 +2215,7 @@ function netMsg(m){
     else if(m.t=='rc'){const pr=PARTY.peers.find(p=>p.id==m.from);if(pr)pr.rune=Math.max(0,Math.min(20,parseInt(m.n)||0));return}
     else if(m.t=='left'){const pr=PARTY.peers.find(p=>p.id==m.id);PARTY.peers=PARTY.peers.filter(p=>p.id!=m.id);const nm=(pr&&pr.name)||'파티원',msg=nm+'님이 파티를 나갔어요';pushChat('p','',msg);nsend({t:'note',s:msg});
       if(S&&S.P){const i=S.P.findIndex(p=>p.net==m.id);if(i>0){S.P.splice(i,1);if(!alive().length&&S.mode=='play'){S.mode='dying';S.end=1.4}}}if(S&&S.mode!='lobby'){S.toast=2.5;S.toastT=msg}else toast(msg);if(!partyp.hidden)renderParty();netLobby()}
-    else if(m.t=='in'){const p=S&&S.P&&S.P.find(q=>q.net==m.from);if(p){p.netIn={l:m.l,r:m.r,u:m.u,dn:m.dn};const e=p.netE||(p.netE={});if(m.j)e.j=1;if(m.a)e.a=1;if(m.d)e.d=1;if(m.s)e.s=1}}
+    else if(m.t=='in'){const p=S&&S.P&&S.P.find(q=>q.net==m.from);if(p){p.netIn={l:m.l,r:m.r,u:m.u,dn:m.dn};if(m.n!=null)p.ack=m.n;const e=p.netE||(p.netE={});if(m.j)e.j=1;if(m.a)e.a=1;if(m.d)e.d=1;if(m.s)e.s=1}}
     else if(m.t=='emo'){const p=S&&S.P&&S.P.find(q=>q.net==m.from);if(p)emote(p,String(m.s).slice(0,12))}
     else if(m.t=='chat'){const pr=PARTY.peers.find(p=>p.id==m.from);if(pr){pushChat('p',pr.name,String(m.s).slice(0,80));nsend({t:'chat',n:pr.name,s:String(m.s).slice(0,80)})}}
     return}
@@ -2243,18 +2243,32 @@ function netRoom(to,rid){if(to!=null&&S.stg){const c=buildCell(rid);nsend({t:'ro
 const NSKIP=new Set(['tg','hs','o','inp','netIn','netE','_spr','_g','_fx','_fy','_tx','_ty','held','cur']);
 function nclean(o){if(!o)return o;const r={};for(const k in o){if(NSKIP.has(k))continue;const v=o[k];if(typeof v=='function'||v instanceof Set||v instanceof HTMLCanvasElement)continue;r[k]=k=='rv'?(v?{t:v.t}:null):v}return r}
 const nround=(k,v)=>typeof v=='number'?Math.round(v*10)/10:v;
-const PKEYS=['id','room','net','bot','v','name','ch','wid','dome','domeR','x','y','vx','vy','dir','hp','max','ground','down','downT','upT','atkT','combo','castT','dashT','kbT','inv','anim','shield','chg','skillCD','dashCD','w','h'],
+const PKEYS=['id','room','net','bot','v','name','ch','wid','dome','domeR','x','y','vx','vy','dir','hp','max','ground','down','downT','upT','atkT','combo','castT','dashT','kbT','inv','anim','shield','chg','skillCD','dashCD','w','h','ack'],
   EKEYS=['uid','t','x','y','vx','vy','dir','hp','max','st','flash','anim','stun','tels','shock','spawnT','rise','w','h','ground','aim','dmgTaken','ph2','H','rage','held','mash','alt','gone','ck','cn','dT'];
 const npick=(o,K)=>{const r={};for(const k of K)if(o[k]!==undefined)r[k]=o[k];return r};
 function netTick(dt){NET.acc=(NET.acc||0)+dt;if(NET.acc<SNAP_DT)return;NET.acc=0;
-  const sn={t:'snap',time:S.time,mode:S.mode,P:S.P.map(p=>{const r=npick(p,PKEYS);r.rv=p.rv?{t:p.rv.t}:null;return r}),E:S.E.map(e=>npick(e,EKEYS)),B:S.B&&S.B.H?{...nclean(S.B),H:S.B.H.map(nclean)}:nclean(S.B),pr:S.pr.map(nclean),pp:S.pp.map(w=>({x:w.x,y:w.y,dir:w.dir,range:w.range,dist:w.dist,v:w.v,sk:w.sk&&w.sk.red?{red:1}:{}})),fires:S.fires||[],kp:(S.kp||[]).map(k=>({x:k.x,y:k.y,dir:k.dir,t:k.t,sc:k.sc})),drops:S.drops.map(nclean),objs:S.objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim})),vr:S.stg?S.stg.cur:null,objsR:S.stg?Object.fromEntries([...new Set(S.P.map(p=>p.room))].filter(r=>r!=null).map(r=>[r,buildCell(r).objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim,secret:o.secret}))])):null,
+  const sn={t:'snap',time:S.time,mode:S.mode,P:S.P.map(p=>{const r=npick(p,PKEYS);r.rv=p.rv?{t:p.rv.t}:null;if(p.held)r.hld=1;return r}),E:S.E.map(e=>npick(e,EKEYS)),B:S.B&&S.B.H?{...nclean(S.B),H:S.B.H.map(nclean)}:nclean(S.B),pr:S.pr.map(nclean),pp:S.pp.map(w=>({x:w.x,y:w.y,dir:w.dir,range:w.range,dist:w.dist,v:w.v,sk:w.sk&&w.sk.red?{red:1}:{}})),fires:S.fires||[],kp:(S.kp||[]).map(k=>({x:k.x,y:k.y,dir:k.dir,t:k.t,sc:k.sc})),drops:S.drops.map(nclean),objs:S.objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim})),vr:S.stg?S.stg.cur:null,objsR:S.stg?Object.fromEntries([...new Set(S.P.map(p=>p.room))].filter(r=>r!=null).map(r=>[r,buildCell(r).objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim,secret:o.secret}))])):null,
     traps:S.traps,dummy:S.dummy,nums:S.nums,fx:QUAL=='low'?[]:S.fx.filter(f=>f.c!='ghost').slice(-30).map(f=>({x:f.x,y:f.y,c:f.c,s:f.s,l:f.l})),emo:S.emo.map(e=>({i:S.P.indexOf(e.p),s:e.s,t:e.t})),banner:S.banner,bT:S.bT,bS:S.bS,door:S.door,lock:!!S.lock,kills:S.kills,gold:S.gold,left:S.left,toast:S.toast,toastT:S.toastT,spend:S.spend,shake:S.shake,fade:S.fade,tt:S.tt};
   if(NET.ws.readyState==1&&NET.ws.bufferedAmount<30000)NET.ws.send(JSON.stringify(sn,nround))}
 /* 파티원: 입력 보내기 + 받은 상태를 부드럽게 보간 */
 let NIN={t:0};
-function netGuest(dt){const now=performance.now();
+/* 파티원 내 캐릭터 예측: 서버 응답을 기다리지 않고 내 입력으로 바로 움직이고, 서버 위치와는 조금씩 맞춘다 */
+const PRED={on:false,q:null,hist:[],n:0};
+function predReset(){PRED.on=false;PRED.q=null;PRED.hist=[]}
+function predStep(me,dt,ej,ed){const q=PRED.q;q.dropT=(q.dropT||0)-dt;
+  if(ed&&q.dashCD<=0&&!(q.dashT>0)){q.dashT=.2;q.dashCD=PCH(me).dash;if(IN.l)q.dir=-1;else if(IN.r)q.dir=1}
+  q.dashCD-=dt;
+  if(q.dashT>0){q.dashT-=dt;q.vx=q.dir*430;q.vy=0}
+  else{const mv=(IN.r?1:0)-(IN.l?1:0),busy=me.atkT>0;if(mv&&!busy)q.dir=mv;
+    q.vx=mv*(busy&&q.ground?30:175)*(PCH(me).spd||1)*(me.dome>0?.5:1);
+    if(ej&&IN.dn&&!IN.l&&!IN.r&&q.ground&&q.y<GY-1){q.dropT=.25;q.y+=3;q.vy=60;q.ground=false;q.jumps=1}
+    else if(ej&&q.jumps<2){q.vy=q.ground?-520:-460;q.jumps=q.ground?1:2;q.ground=false}
+    q.vy+=1500*dt}
+  move(q,dt)}
+function netGuest(dt){const now=performance.now();const ej=IN.j,ed=IN.d;
   NIN.t-=dt;if(NIN.j==null)NIN={t:0};if(IN.j)NIN.j=1;if(IN.a)NIN.a=1;if(IN.d)NIN.d=1;if(IN.s)NIN.s=1;IN.j=IN.a=IN.d=IN.s=0;
-  if(NIN.t<=0){NIN.t=.033;nsend({t:'in',l:IN.l|0,r:IN.r|0,u:IN.u|0,dn:IN.dn|0,j:NIN.j|0,a:NIN.a|0,d:NIN.d|0,s:NIN.s|0});NIN.j=NIN.a=NIN.d=NIN.s=0}
+  if(NIN.t<=0){NIN.t=.033;const n=++PRED.n;nsend({t:'in',n,l:IN.l|0,r:IN.r|0,u:IN.u|0,dn:IN.dn|0,j:NIN.j|0,a:NIN.a|0,d:NIN.d|0,s:NIN.s|0});NIN.j=NIN.a=NIN.d=NIN.s=0;
+    if(PRED.on){PRED.hist.push({n,x:PRED.q.x,y:PRED.q.y});if(PRED.hist.length>90)PRED.hist.shift()}}
   const sn=NET&&NET.snaps&&NET.snaps[NET.snaps.length-1];if(!sn)return;
   if(sn!==NET.cur){const prev=NET.cur;NET.cur=sn;
     const mi=sn.P.findIndex(p=>p.net==NET.myId),P=sn.P.slice();if(mi>0){const me=P.splice(mi,1)[0];P.unshift(me)}
@@ -2265,10 +2279,18 @@ function netGuest(dt){const now=performance.now();
     Object.assign(S,{P,E:sn.E,B:sn.B,pr:sn.pr,pp:sn.pp,fires:sn.fires,kp:sn.kp||[],drops:sn.drops,objs:sn.objsR&&P[0]&&P[0].room!=null?(sn.objsR[P[0].room]||[]):sn.objs,traps:sn.traps,dummy:sn.dummy,nums:sn.nums,fx:sn.fx,banner:sn.banner,bT:sn.bT,bS:sn.bS,door:sn.door,lock:sn.lock,kills:sn.kills,gold:sn.gold,left:sn.left,toast:sn.toast,toastT:sn.toastT,spend:sn.spend,fade:sn.fade,tt:sn.tt,time:sn.time});
     S.emo=sn.emo.filter(e=>sn.P[e.i]).map(e=>({p:sn.P[e.i],s:e.s,t:e.t}));
     if(sn.vr!=null&&P[0]&&P[0].room!=null&&P[0].room!==sn.vr){S.fx=[];S.nums=[];S.drops=[];S.E=[];S.pr=[];S.pp=[]}S.shake=Math.max(S.shake||0,sn.shake||0);
-    S.mode=sn.mode=='trans'||sn.mode=='dying'?sn.mode:'play'}
+    S.mode=sn.mode=='trans'||sn.mode=='dying'?sn.mode:'play';
+    const me=P[0];
+    if(PRED.on&&me){const h=PRED.hist.find(x=>x.n==me.ack);PRED.hist=PRED.hist.filter(x=>x.n>(me.ack||0));
+      if(PRED.q.room!==me.room){predReset()}
+      else if(h){const ex=me._tx-h.x,ey=me._ty-h.y;if(Math.abs(ex)>70||Math.abs(ey)>90)predReset();else{PRED.q.x+=ex*.35;PRED.q.y+=ey*.35}}}}
   const a=clamp((now-sn.at)/(SNAP_DT*1000),0,1);
   const lerpO=o=>{if(o._tx==null)return;o.x=o._fx+(o._tx-o._fx)*a;o.y=o._fy+(o._ty-o._fy)*a};
   S.P.forEach(lerpO);S.E.forEach(lerpO);if(S.B)lerpO(S.B);
+  {const me=S.P[0],sn2=NET.cur;const ok=me&&S.mode=='play'&&!me.down&&!(me.upT>0)&&!(me.kbT>0)&&!me.rv&&!me.hld;
+    if(!ok){predReset()}
+    else{if(!PRED.on){PRED.on=true;PRED.hist=[];PRED.q={x:me._tx??me.x,y:me._ty??me.y,vx:0,vy:me.vy||0,w:me.w||14,h:me.h||34,ground:!!me.ground,jumps:me.ground?0:1,dir:me.dir||1,dropT:0,dashT:0,dashCD:me.dashCD||0,room:me.room}}
+      predStep(me,dt,ej,ed);const q=PRED.q;me.x=q.x;me.y=q.y;me.vx=q.vx;me.vy=q.vy;me.ground=q.ground;me.dir=q.dir;if(q.dashT>0)me.dashT=q.dashT}}
   S.time+=dt*0;const p=S.P[0];if(p){const tc=S.RW<=W?(S.RW-W)/2:clamp(p.x-W/2+p.dir*30,0,S.RW-W);S.cam+=(tc-S.cam)*Math.min(1,dt*6);S.camY+=(clamp(p.y-H*.62,S.top,0)-S.camY)*Math.min(1,dt*5)}
   S.shake*=Math.pow(.02,dt)}
 const partyp=$('partyp');
