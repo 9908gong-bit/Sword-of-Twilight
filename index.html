@@ -315,7 +315,7 @@ function applyLang(){trTree(document.body);document.documentElement.lang=LANG=='
   if(!I18OB){I18OB=new MutationObserver(ms=>{for(const m of ms){if(m.type=='characterData')trTree(m.target);else if(m.type=='attributes')trEl(m.target);else for(const n of m.addedNodes)trTree(n)}});
     I18OB.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:TATTR})}}
 {
-const VER='v1.2.7';const BOSS_GEM=50,MID_GEM=30;const FREE=()=>!!(ACC&&(ACC.beta||ACC.id=='베타'));const GEMS=()=>FREE()?'∞':String(GEM);
+const VER='v1.2.8';const BOSS_GEM=50,MID_GEM=30;const FREE=()=>!!(ACC&&(ACC.beta||ACC.id=='베타'));const GEMS=()=>FREE()?'∞':String(GEM);
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
 const H=300,GY=250,PX=1.5,TEL=1.5,BT=1.6;
 let W=480,SC=1,DPR=1,S=null,last=0;
@@ -371,7 +371,8 @@ const POOL={
   '1-5':[['처형장 계단','stairs'],['간수 초소 안쪽','guard',1],['지하 수로 깊은 곳','sewer',1]]};
 const BOSSLAY=P_([[100,185,80],[420,185,80]]),ANGLAY=P_([[4,206,41],[423,206,135],[454,168,80],[473,142,43],[192,122,132],[295,62,127],[530,62,66],[4,65,61],[4,36,23]]).map(q=>({...q,inv:1})),TRAINLAY=P_([[250,185,80]]);
 function mkPlan(){const pk=(id,d)=>{const[name,k,m]=POOL[id][Math.floor(Math.random()*3)],l=L[k];return{id,name,d,top:TOPS[k],lay:P_(m?MIR(l.p):l.p),blk:(m?MIRB(l.b):l.b).map(([x,w,h])=>({x,w,h,y:GY-h}))}};
-  return[pk('1-1',0),pk('1-2',1),{id:'1-3',name:'훈련장',train:1},{id:'1-3',boss:'mid'},pk('1-4',2),pk('1-5',3),{id:'1-6',name:'훈련장',train:1},{id:'1-6',boss:'N'}]}
+  return[pk('1-1',0),pk('1-2',1),{id:'1-3',name:'훈련장',train:1},{id:'1-3',boss:'mid'},pk('1-4',2),pk('1-5',3),{id:'1-6',name:'훈련장',train:1},{id:'1-6',boss:'N'},...stagesOnly(2),...stagesOnly(3),{id:'3-6',name:'무너진 첨탑',boss:'A',ch:3}]}
+const stagesOnly=ch=>[1,2,4,5].map(st=>({id:ch+'-'+st,map:1,ch,st,v:Math.floor(Math.random()*3)}));
 /* 몹·매복·덫 배치는 입장할 때마다 새로 정해진다 */
 /* 몹은 방마다 총 마릿수가 정해져 있고, 스폰 지점에서 동시에 최대 MOB_CAP마리까지만 나온다 */
 const MOB_CAP=10,MOB_TOTAL=[18,22,26,30];
@@ -628,12 +629,12 @@ function mkE(t,x,y){const sc=(1+.15*S.ri)*(1+.25*MX()),b={uid:UID++,t,x,y:y||GY,
   Object.assign(b,t=='s'?{w:32,h:22,hp:24*sc}:t=='k'?{w:30,h:60,hp:70*sc}:t=='m'?{w:16,h:34,hp:30*sc}:{w:14,h:26,hp:26*sc});b.max=b.hp;return b}
 function mkBoss(t){const b={uid:UID++,dmgTaken:1,t,boss:true,x:S.RW-150,y:GY,vx:0,vy:0,dir:-1,flash:0,anim:0,st:'intro',tt:1.6,tels:[],aim:0,cd:0,air:0,chain:0};
   Object.assign(b,{K:{w:84,h:62,hp:430,name:'킹 슬라임'},C:{w:36,h:66,hp:380,name:'해골 사수장'},N:{w:46,h:100,hp:1100,name:'끝의 기사'},S:{w:46,h:92,hp:1500,name:'시작의 기사'},A:{w:44,h:90,hp:1300,name:'타락천사'},G:{w:10,h:10,hp:GH_HP*2,name:'신'}}[t]);if(t=='A')b.alt=AHOV,b.y=GY-AHOV;b.hp=b.max=Math.round(b.hp*(1+.6*MX()));return b}
-function newGame(plan){S={time:0,mode:'play',P:[mkP(0,false,0,'나')],E:[],B:null,PL:[],pr:[],pp:[],fx:[],nums:[],drops:[],cam:0,RW:900,near:null,toast:0,toastT:'',spend:[],emo:[],pet:null,shake:0,stop:0,kills:0,gold:0,banner:0,bT:'',bS:'',end:0,ri:0,door:true,stone:false,fade:0,tt:0,objs:[],plan:plan||mkPlan(),traps:[],dummy:null};
+function newGame(plan){S={time:0,mode:'play',P:[mkP(0,false,0,'나')],E:[],B:null,PL:[],pr:[],pp:[],fx:[],nums:[],drops:[],cam:0,RW:900,near:null,toast:0,toastT:'',spend:[],emo:[],pet:null,shake:0,stop:0,kills:0,gold:0,banner:0,bT:'',bS:'',end:0,ri:0,door:true,stone:false,fade:0,tt:0,objs:[],plan:plan||mkPlan(),traps:[],dummy:null};if(S.plan.some(r=>r.boss=='A'))warmAngel();
   if(PARTY.on&&!PARTY.guest){(PARTY.peers||[]).forEach(pr=>{const q=mkP(S.P.length,false,pr.v,pr.name,pr.ch,pr.wid);q.net=pr.id;S.P.push(q)});PARTY.bots.forEach(b=>S.P.push(mkP(S.P.length,true,b.v,b.name,b.ch,b.wid)))}
   if(S.P.some(p=>p.net)){S.P[0].name=myNick();nsend({t:'start',plan:S.plan})}
   loadRoom(0)}
 function loadRoom(i){
-  S.ri=i;S.bigMap=false;if(S.plan[i].map){S.P.forEach(p=>{if(p.down){p.down=false;p.hp=2;p.upT=.45;p.inv=1.5}});enterStage(S.plan[i]);return}S.stg=null;S.holes=[];S.ex=null;S.lock=false;S.upX=null;S.exitHere=false;
+  S.ri=i;S.bigMap=false;if(S.plan[i].map){S.P.forEach(p=>{if(p.down){p.down=false;p.hp=2;p.upT=.45;p.inv=1.5}});enterStage(S.plan[i]);return}S.stg=null;S.P.forEach(p=>p.room=null);S.holes=[];S.ex=null;S.lock=false;S.upX=null;S.exitHere=false;
   const R=S.plan[i],G=R.boss||R.train?{pts:[],total:0,traps:[]}:genRoom(R);S.RW=R.boss||R.train?600:1000;S.top=R.top||0;S.camY=0;S.traps=G.traps;S.dummy=R.train?{x:46,y:GY,w:26,h:44,t:0,max:0,sum:0,n:0,wob:0}:null;
   S.amb=[];S.pts=G.pts;S.left=Math.round(G.total*(1+.5*MX()));S.spT=0;
   S.hall=R.boss=='N';S.dawn=R.boss=='S';S.ang=R.boss=='A';S.god=R.boss=='G';S.kp=[];if(S.hall)warmKnight();if(S.dawn)warmDawn();if(S.ang)warmAngel();S.WL=R.blk||[];S.PL=(R.boss=='A'?ANGLAY:R.boss?BOSSLAY:R.train?TRAINLAY:R.lay).concat(S.WL.map(b=>({x:b.x,y:b.y,w:b.w,solid:1})));S.DEC=mkDecor();S.E=[];S.pr=[];S.pp=[];S.fires=[];S.drops=[];S.fx=[];S.nums=[];S.B=null;S.door=!R.boss;S.stone=!!(R.boss||R.train);S.objs=[];
@@ -2117,7 +2118,7 @@ const PKEYS=['id','room','net','bot','v','name','ch','wid','dome','domeR','x','y
   EKEYS=['uid','t','x','y','vx','vy','dir','hp','max','st','flash','anim','stun','tels','shock','spawnT','rise','w','h','ground','aim','dmgTaken','ph2','H','rage','held','mash','alt','gone','ck','cn','dT'];
 const npick=(o,K)=>{const r={};for(const k of K)if(o[k]!==undefined)r[k]=o[k];return r};
 function netTick(dt){NET.acc=(NET.acc||0)+dt;if(NET.acc<SNAP_DT)return;NET.acc=0;
-  const sn={t:'snap',time:S.time,mode:S.mode,P:S.P.map(p=>{const r=npick(p,PKEYS);r.rv=p.rv?{t:p.rv.t}:null;return r}),E:S.E.map(e=>npick(e,EKEYS)),B:nclean(S.B),pr:S.pr.map(nclean),pp:S.pp.map(w=>({x:w.x,y:w.y,dir:w.dir,range:w.range,dist:w.dist,v:w.v,sk:w.sk&&w.sk.red?{red:1}:{}})),fires:S.fires||[],kp:(S.kp||[]).map(k=>({x:k.x,y:k.y,dir:k.dir,t:k.t,sc:k.sc})),drops:S.drops.map(nclean),objs:S.objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim})),vr:S.stg?S.stg.cur:null,objsR:S.stg?Object.fromEntries([...new Set(S.P.map(p=>p.room))].filter(r=>r!=null).map(r=>[r,buildCell(r).objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim,secret:o.secret}))])):null,
+  const sn={t:'snap',time:S.time,mode:S.mode,P:S.P.map(p=>{const r=npick(p,PKEYS);r.rv=p.rv?{t:p.rv.t}:null;return r}),E:S.E.map(e=>npick(e,EKEYS)),B:S.B&&S.B.H?{...nclean(S.B),H:S.B.H.map(nclean)}:nclean(S.B),pr:S.pr.map(nclean),pp:S.pp.map(w=>({x:w.x,y:w.y,dir:w.dir,range:w.range,dist:w.dist,v:w.v,sk:w.sk&&w.sk.red?{red:1}:{}})),fires:S.fires||[],kp:(S.kp||[]).map(k=>({x:k.x,y:k.y,dir:k.dir,t:k.t,sc:k.sc})),drops:S.drops.map(nclean),objs:S.objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim})),vr:S.stg?S.stg.cur:null,objsR:S.stg?Object.fromEntries([...new Set(S.P.map(p=>p.room))].filter(r=>r!=null).map(r=>[r,buildCell(r).objs.map(o=>({k:o.k,x:o.x,y:o.y,anim:o.anim,secret:o.secret}))])):null,
     traps:S.traps,dummy:S.dummy,nums:S.nums,fx:QUAL=='low'?[]:S.fx.filter(f=>f.c!='ghost').slice(-30).map(f=>({x:f.x,y:f.y,c:f.c,s:f.s,l:f.l})),emo:S.emo.map(e=>({i:S.P.indexOf(e.p),s:e.s,t:e.t})),banner:S.banner,bT:S.bT,bS:S.bS,door:S.door,lock:!!S.lock,kills:S.kills,gold:S.gold,left:S.left,toast:S.toast,toastT:S.toastT,spend:S.spend,shake:S.shake,fade:S.fade,tt:S.tt};
   if(NET.ws.readyState==1&&NET.ws.bufferedAmount<30000)NET.ws.send(JSON.stringify(sn,nround))}
 /* 파티원: 입력 보내기 + 받은 상태를 부드럽게 보간 */
